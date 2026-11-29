@@ -110,4 +110,26 @@ fig.tight_layout()
 fig.savefig(OUT / "slide_relief_lift.png", dpi=200)
 plt.close(fig)
 
-print("Wrote", sorted(p.name for p in OUT.glob("slide_*.png")))
+# 3. Four readable t-SNE panels for the clustering slide ----------------------------
+# Crops the student loan, mortgage, credit reporting and debt collection panels out of the
+# 12-panel t-SNE figure from notebook 03 and lays them out 2 x 2.
+from PIL import Image
+
+tsne = Image.open(OUT / "tsne_2d_scatter.png").convert("RGB")
+scale = tsne.width / 2000  # crop boxes are measured on a 2000-px-wide copy of the figure
+panels = {
+    "Student Loan": (555, 982, 1025, 1437),
+    "Mortgage": (1037, 512, 1507, 967),
+    "Credit Reporting": (1037, 42, 1507, 497),
+    "Debt Collection": (1517, 42, 1987, 497),
+}
+crops = [tsne.crop(tuple(int(round(v * scale)) for v in box)) for box in panels.values()]
+w, h = crops[0].size
+gap = int(30 * scale)
+grid = Image.new("RGB", (2 * w + gap, 2 * h + gap), "white")
+for i, crop in enumerate(crops):
+    row, col = divmod(i, 2)
+    grid.paste(crop, (col * (w + gap), row * (h + gap)))
+grid.save(OUT / "tsne_four_panels.png", optimize=True)
+
+print("Wrote", sorted(p.name for p in OUT.glob("slide_*.png")) + ["tsne_four_panels.png"])
