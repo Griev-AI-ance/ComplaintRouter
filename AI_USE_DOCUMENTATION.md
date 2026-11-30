@@ -1,1 +1,0 @@
-# Generative AI Usage Disclosures + Prompt Documentation 

@@ -229,4 +229,3 @@ data/processed/*
 
 # Trained models (regenerate by running the notebooks)
 /models/
-run_outputs/
