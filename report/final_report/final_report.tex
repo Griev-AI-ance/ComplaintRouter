@@ -95,9 +95,16 @@ Modeling sample (130,000 train / 32,500 test) & 162,500 \\
 \end{tabular}
 \end{table}
 
-\textit{Sampling and split.} Credit reporting makes up 53.3\% of the unique narratives and debt or credit management only 0.45\%. We drew a random sample capped per product, from 35,000 complaints for credit reporting down to 5,000 for prepaid cards and debt or credit management, for a total of 162,500. This lowers the ratio between the largest and smallest class from 119:1 to 7:1. We split the sample once, 80/20 and stratified by product (seed 42), and stored the split in the data so that every model trains and tests on the same complaints. Because of the caps, our test metrics describe a more balanced mix of products than the CFPB actually receives.
+\textit{Sampling and split.} Credit reporting makes up 53.3\% of the unique narratives and debt or credit management only 0.45\%. We drew a random sample capped per product, from 35,000 complaints for credit reporting down to 5,000 for prepaid cards and debt or credit management, for a total of 162,500 (Fig.~\ref{fig:classes}). This lowers the ratio between the largest and smallest class from 119:1 to 7:1. We split the sample once, 80/20 and stratified by product (seed 42), and stored the split in the data so that every model trains and tests on the same complaints. Because of the caps, our test metrics describe a more balanced mix of products than the CFPB actually receives.
 
 \textit{Exploration.} Narrative lengths are right-skewed: the median is 156 words, the mean 219 and the longest 5,939. Mortgage narratives are the longest (median 220 words) and debt or credit management and money transfer the shortest (110). Some products have very distinctive words, often company names (\textit{mohela} and \textit{nelnet} for student loans, \textit{zelle} and \textit{cash app} for money transfer, \textit{escrow} for mortgages), while others share generic words such as \textit{credit}, \textit{account} and \textit{payment}.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/product_class_distribution.png}
+\caption{Complaints per product in the 162,500-complaint modeling sample after the per-product caps, from 35,000 for credit reporting down to 5,000 for prepaid cards and debt or credit management.}
+\label{fig:classes}
+\end{figure}
 
 \textit{Monetary relief label.} A complaint is positive if the company's response is ``Closed with monetary relief.'' The 1,907 complaints that were still in progress or got an untimely response have no final outcome and are left out of this task. Of the remaining 160,593 complaints, 5.7\% are positive (5.6\% in the test set).
 
@@ -306,6 +313,9 @@ We see five next steps: (1)~fine-tune a transformer such as DistilBERT and compa
 
 \section{Conclusion}
 Griev.AI.ance routes CFPB complaints to the right product with 0.784 macro-F1 and 80.6\% accuracy using a linear SVM on TF-IDF features, a 0.089 gain over our naive Bayes baseline, and it ranks monetary-relief complaints at seven times the base rate. Truncated SVD and the nonlinear models did not beat the sparse linear models, but the analysis explained why and showed that confidence scores can send uncertain complaints to people. The whole pipeline, from the archived data to the demo, is reproducible from our notebooks at \url{https://github.com/Griev-AI-ance/ComplaintRouter}.
+
+\section*{Code Availability}
+All code for this project is available at \url{https://github.com/Griev-AI-ance/ComplaintRouter}. The repository's README lists the software requirements, the order in which to run the notebooks, and a short path to launching the Streamlit demo. The raw data, processed dataset and trained models are not stored in the repository; the notebooks download the archived CFPB file and rebuild everything else, reproducing the results in this report.
 
 \begin{thebibliography}{00}
 \bibitem{cfpb} Consumer Financial Protection Bureau, ``Consumer Complaint Database.'' [Online]. Available: \url{https://www.consumerfinance.gov/data-research/consumer-complaints/}
