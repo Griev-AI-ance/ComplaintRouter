@@ -26,8 +26,29 @@ complaints per product (162,500 in total) and a fixed 80/20 train/test split sto
 
 ## Setup
 
+**Requirements**
+
+- **Python 3.11 or newer** (3.12 recommended). `requirements.txt` pins `numpy>=2.3`, which does
+  not install on Python 3.9 or 3.10.
+- **About 5 GB of free RAM.** Several notebooks hold 2–3 GB each while running.
+- **An internet connection** for the 1.4 GB data download in notebook 00.
+
+**Install**
+
+The commands below use [uv](https://docs.astral.sh/uv/) to create an isolated environment, so
+packages don't go into whatever Python happens to be active. If you don't have uv, install it with
+`pip install uv`.
+
 ```bash
-pip install -r requirements.txt
+git clone https://github.com/Griev-AI-ance/ComplaintRouter.git
+cd ComplaintRouter
+uv venv --python 3.12
+
+# activate the environment
+source .venv/bin/activate          # macOS / Linux
+.venv\Scripts\activate             # Windows (PowerShell or cmd)
+
+uv pip install -r requirements.txt
 ```
 
 Run notebooks from Jupyter, or headless with:
@@ -50,6 +71,10 @@ python -m nbconvert --to notebook --execute --inplace notebooks/01_data_cleaning
 | 7 | `notebooks/04_explainability_error_analysis.ipynb` | top terms, error analysis, leakage check |
 | 8 | `notebooks/model_comparison.ipynb` | comparison table and figures |
 
+> The four `notebooks/models/` notebooks share an SVD-300 feature cache
+> (`data/processed/svd300_features.npz`): whichever runs first builds it in a few minutes, and the
+> rest load it. Don't start them at the same time, or each one will compute the cache separately.
+
 Every modeling notebook is self-contained: it reads the processed CSV, uses the shared `split`
 column, tunes hyperparameters with 3-fold stratified cross-validation on the training set only,
 and writes its test metrics to `results/metrics/<model>.json` and figures to `figures/`.
@@ -69,9 +94,30 @@ and writes its test metrics to `results/metrics/<model>.json` and figures to `fi
   03 11 min · 04 41 s · model comparison 19 s. Re-running reproduces every metric exactly
   (`random_state=42` throughout).
 
+## Troubleshooting
+
+- **`pip install` (or `uv pip install`) fails with a numpy version error** (no matching distribution for `numpy>=2.3`,
+  or a "requires a different Python" message). Your Python is older than 3.11. Check with
+  `python --version`, then recreate the environment with `uv venv --python 3.12` as shown in
+  [Setup](#setup).
+- **A notebook looks stuck on its first cell.** Usually other finished notebooks still have their
+  kernels open and the machine is out of memory and swapping. Shut down the other kernels (see
+  [Running in VS Code or Jupyter](#running-in-vs-code-or-jupyter)) and wait; don't restart the
+  stuck kernel repeatedly.
+- **The demo says model files are missing.** The app needs `models/product_logreg.joblib` and
+  `models/relief_logreg.joblib`, which are gitignored and created by the logistic regression and
+  monetary relief notebooks. Follow the fast path in [Demo](#demo) to build them.
+
 ## Demo
 
-After running the logistic regression and monetary relief notebooks:
+The demo needs two trained models. The fastest way to get it running from a fresh clone (about
+25–30 minutes in total):
+
+1. Run `notebooks/00_download_data.ipynb` (downloads the data).
+2. Run `notebooks/01_data_cleaning.ipynb` (builds the processed CSV).
+3. Run `notebooks/baselines/log_regression.ipynb` (writes `models/product_logreg.joblib`).
+4. Run `notebooks/relief/monetary_relief.ipynb` (writes `models/relief_logreg.joblib`).
+5. Start the app:
 
 ```bash
 python -m streamlit run app/streamlit_app.py
@@ -141,5 +187,6 @@ data/processed/      modeling dataset (gitignored)
 figures/             saved plots
 models/              trained pipelines (gitignored)
 notebooks/           analysis and modeling notebooks
+report/              final report, mid-project report, presentation slides
 results/metrics/     per-model test metrics (JSON)
 ```
