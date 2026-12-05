@@ -21,7 +21,7 @@
 
 \begin{document}
 
-\title{Griev.AI.ance: Routing Consumer Financial Complaints with Machine Learning\\
+\title{Griev.AI.ance: Classifying Consumer Financial Complaints by Product with Machine Learning\\
 {\large CSC 4850 Final Project Report}}
 
 \author{
@@ -52,21 +52,21 @@ text classification, consumer complaints, CFPB, TF-IDF, linear SVM, truncated SV
 \end{IEEEkeywords}
 
 \section{Introduction}
-The CFPB forwards complaints about credit reports, debt collectors, bank accounts, loans and other financial products to the companies involved and publishes them in its Consumer Complaint Database~\cite{cfpb}. The volume is large: more than 2.3 million complaints with a narrative were filed between August 2023 and July 2026. Each complaint has to get to the team that handles its product, and the small share that ends in monetary relief is the most costly for companies and the most important for consumers. A model that reads the narrative could route new complaints automatically, flag complaints whose label does not match the text, and help with triage.
+The CFPB forwards complaints about credit reports, debt collectors, bank accounts, loans and other financial products to the companies involved and publishes them in its Consumer Complaint Database~\cite{cfpb}. The volume is large: more than 2.3 million complaints with a narrative were filed between August 2023 and July 2026. Each complaint has to get to the team that handles its product, and the small share that ends in monetary relief is the most costly for companies and the most important for consumers. A model that predicts the product from the narrative could assign each new complaint to the right team automatically, flag complaints whose label does not match the text, and help with triage.
 
-We treat routing as supervised multi-class text classification: the input is the consumer's narrative and the target is one of the 11 CFPB product categories. Because some products have far more complaints than others, macro-F1 is our main metric. Our secondary task is binary: will the complaint close with monetary relief? This report covers the full project. Our contributions are:
+Our main task, product classification, is supervised multi-class text classification: the input is the consumer's narrative and the target is one of the 11 CFPB product categories. Because some products have far more complaints than others, macro-F1 is our main metric. Our secondary task is binary: will the complaint close with monetary relief? This report covers the full project. Our contributions are:
 \begin{itemize}
 \item a reproducible dataset rebuilt from the last public copy of the CFPB narratives, with template letters and ambiguous labels removed;
-\item a comparison of eight classifiers for product routing under one split and one tuning protocol;
+\item a comparison of eight classifiers for product classification under one split and one tuning protocol;
 \item a monetary-relief model evaluated with imbalance-aware metrics against a prevalence baseline;
 \item an analysis of truncated SVD and k-means clustering, explanations of the predictions, an error analysis and a leakage check; and
-\item a Streamlit demo that routes a pasted complaint and explains its prediction.
+\item a Streamlit demo that classifies a pasted complaint and explains its prediction.
 \end{itemize}
 
 \section{Related Work}
 \textit{Classical text classification.} Joachims~\cite{joachims} showed that linear SVMs suit text, which has many sparse but relevant features, and that they beat naive Bayes, Rocchio, $k$-NN and C4.5 on the Reuters and Ohsumed benchmarks. McCallum and Nigam~\cite{mccallum} found that the multinomial event model of naive Bayes beats the Bernoulli model with large vocabularies, and Rennie et al.~\cite{rennie} fixed several of its weak assumptions, for example with Complement NB for skewed classes. Latent semantic analysis~\cite{lsa} applies a truncated SVD to the term--document matrix to get dense, low-rank text features. These papers shaped our plan: start with naive Bayes, move to linear models, and test whether truncated SVD keeps enough information for nonlinear models.
 
-\textit{CFPB complaints.} Bastani et al.~\cite{bastani} used LDA topic models on CFPB narratives to surface consumer issues automatically. Pradhan et al.~\cite{pradhan} classified CFPB complaints with large language models and found that few-shot prompts built from the most similar labeled complaints beat zero-shot prompting and also beat fine-tuned RoBERTa, SVM and logistic regression baselines. Wang et al.~\cite{wang} predicted monetary relief with XGBoost on narrative text, topics and company and state fields, evaluated on a temporal split, and raised ROC-AUC from 0.69 for a TF-IDF baseline to 0.78. Our work differs in that product routing is the main task, all classical models share one split and one tuning protocol, and we study what dimensionality reduction costs.
+\textit{CFPB complaints.} Bastani et al.~\cite{bastani} used LDA topic models on CFPB narratives to surface consumer issues automatically. Pradhan et al.~\cite{pradhan} classified CFPB complaints with large language models and found that few-shot prompts built from the most similar labeled complaints beat zero-shot prompting and also beat fine-tuned RoBERTa, SVM and logistic regression baselines. Wang et al.~\cite{wang} predicted monetary relief with XGBoost on narrative text, topics and company and state fields, evaluated on a temporal split, and raised ROC-AUC from 0.69 for a TF-IDF baseline to 0.78. Our work differs in that product classification is the main task, all classical models share one split and one tuning protocol, and we study what dimensionality reduction costs.
 
 \section{Dataset}
 \label{sec:data}
@@ -158,15 +158,15 @@ where $s_i$ is an optional class weight inversely proportional to class size.
 
 \textit{Unsupervised analysis.} We measure macro-F1 for a linear SVM trained on the first $k$ SVD components ($k$ from 2 to 500), plot the complaints in 2-D with SVD and t-SNE~\cite{tsne}, and run k-means on L2-normalized 100-component LSA vectors. We pick $k$ by silhouette score and compare the clusters with the product labels using the adjusted Rand index (ARI) and normalized mutual information (NMI).
 
-\textit{Metrics.} For routing we report accuracy, per-class precision, recall and F1, and macro-F1, $\frac{1}{K}\sum_{c} F1_c$, which weights all 11 products equally. All experiments use scikit-learn~\cite{sklearn} with \texttt{random\_state=42}, and a full rerun reproduces every number in this report.
+\textit{Metrics.} For product classification we report accuracy, per-class precision, recall and F1, and macro-F1, $\frac{1}{K}\sum_{c} F1_c$, which weights all 11 products equally. All experiments use scikit-learn~\cite{sklearn} with \texttt{random\_state=42}, and a full rerun reproduces every number in this report.
 
 \section{Experiments and Results}
 
-\subsection{Product Routing}
+\subsection{Product Classification}
 Table~\ref{tab:results} compares all models. The linear SVM is best, with test macro-F1 0.784 and accuracy 80.6\%, and logistic regression is close behind (0.776). Cross-validation and test scores agree closely (0.777 vs.\ 0.784 for the SVM), so the tuning did not overfit. Compared with our mid-term baseline (naive Bayes on 5,000 unigrams, scored on the same test set), the SVM gains 0.089 macro-F1. Of that gain, 0.028 comes from better features and tuning alone: MNB with bigrams, a 100,000-term vocabulary and $\alpha=0.03$ reaches 0.723. The rest comes from the discriminative models.
 
 \begin{table}[!t]
-\caption{Product Routing on the 32,500-Complaint Test Set}
+\caption{Product Classification on the 32,500-Complaint Test Set}
 \label{tab:results}
 \centering
 \footnotesize
@@ -306,13 +306,13 @@ Our Streamlit app takes a pasted narrative (or one of several sample complaints)
 \section{Discussion, Limitations and Ethics}
 The main lesson is that, for this task, a well-tuned linear model on sparse word and bigram features beats more complex models trained on compressed features. The remaining errors cluster in a few product pairs whose complaints really do overlap. Some limits apply to our results. First, the capped sample makes the test set more balanced than real complaint traffic, which is 53\% credit reporting, so overall accuracy on real traffic would differ. Second, we used a random split. Template campaigns come in waves (one Cash App campaign appeared in January 2025), so performance on future complaints may be lower. Third, the model relies on company names, which works for known companies but may not transfer to new ones. Fourth, the relief model's probabilities are inflated by class weighting and should be read as a ranking score, not a calibrated probability. Finally, we did not reach our stretch goal of fine-tuning DistilBERT~\cite{distilbert}, because it needs a GPU.
 
-\textit{Ethical considerations.} The narratives are public only because consumers agreed to share them, and the CFPB removes personal details first. We used them as published, removed the remaining placeholders, and made no attempt to identify anyone. A deployed router should not make final decisions by itself: low-confidence complaints should go to a person, which our confidence analysis makes practical. The relief model needs particular care. Its scores mostly reflect how companies have behaved in the past (the credit bureaus almost never pay), so using it to give lower priority to complaints with low scores would penalize consumers for the company they complained about. We see it as a way to spot complaints that are likely to end in a payout, not as a reason to give any complaint less attention.
+\textit{Ethical considerations.} The narratives are public only because consumers agreed to share them, and the CFPB removes personal details first. We used them as published, removed the remaining placeholders, and made no attempt to identify anyone. A deployed classifier should not make final decisions by itself: low-confidence complaints should go to a person, which our confidence analysis makes practical. The relief model needs particular care. Its scores mostly reflect how companies have behaved in the past (the credit bureaus almost never pay), so using it to give lower priority to complaints with low scores would penalize consumers for the company they complained about. We see it as a way to spot complaints that are likely to end in a payout, not as a reason to give any complaint less attention.
 
 \section{Future Work}
 We see five next steps: (1)~fine-tune a transformer such as DistilBERT and compare it with few-shot LLM prompting~\cite{pradhan}; (2)~evaluate on a temporal split to measure drift as new templates and companies appear; (3)~predict the sub-product and issue as well as the product, with a hierarchical classifier; (4)~train with company names masked to test how much the model depends on them; and (5)~calibrate both models and pick review thresholds by cost, so low-confidence complaints go to a human.
 
 \section{Conclusion}
-Griev.AI.ance routes CFPB complaints to the right product with 0.784 macro-F1 and 80.6\% accuracy using a linear SVM on TF-IDF features, a 0.089 gain over our naive Bayes baseline, and it ranks monetary-relief complaints at seven times the base rate. Truncated SVD and the nonlinear models did not beat the sparse linear models, but the analysis explained why and showed that confidence scores can send uncertain complaints to people. The whole pipeline, from the archived data to the demo, is reproducible from our notebooks at \url{https://github.com/Griev-AI-ance/ComplaintRouter}.
+Griev.AI.ance classifies CFPB complaints by product with 0.784 macro-F1 and 80.6\% accuracy using a linear SVM on TF-IDF features, a 0.089 gain over our naive Bayes baseline, and it ranks monetary-relief complaints at seven times the base rate. Truncated SVD and the nonlinear models did not beat the sparse linear models, but the analysis explained why and showed that confidence scores can send uncertain complaints to people. The whole pipeline, from the archived data to the demo, is reproducible from our notebooks at \url{https://github.com/Griev-AI-ance/ComplaintRouter}.
 
 \section*{Code Availability}
 All code for this project is available at \url{https://github.com/Griev-AI-ance/ComplaintRouter}. The repository's README lists the software requirements, the order in which to run the notebooks, and a short path to launching the Streamlit demo. The raw data, processed dataset and trained models are not stored in the repository; the notebooks download the archived CFPB file and rebuild everything else, reproducing the results in this report.
